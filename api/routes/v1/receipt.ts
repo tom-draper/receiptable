@@ -26,12 +26,18 @@ const contentTypes: Record<OutputFormat, string> = {
     'jpeg': 'image/jpeg'
 };
 
+function toArrayBuffer(data: Uint8Array): ArrayBuffer {
+    return new Uint8Array(data).buffer;
+}
+
 export async function handleReceiptExample(req: Request): Promise<Response> {
     const params = new URL(req.url).searchParams;
     const template = params.get('template') || 'default';
     const outputParam = params.get('output') || 'html';
 
-    const { content, style } = exampleTemplates[template] || defaultReceiptContentExample;
+    const exampleTemplate =
+        exampleTemplates[template as keyof typeof exampleTemplates] || defaultReceiptContentExample;
+    const { content, style } = exampleTemplate;
 
     const payload: Payload = {
         content,
@@ -53,7 +59,6 @@ export async function handleReceipt(req: Request): Promise<Response> {
         return createErrorResponse("Invalid JSON format.", 400);
     }
 
-    console.log(payload);
     return await generateReceiptResponse(payload);
 }
 
@@ -97,7 +102,7 @@ async function createHTMLResponse(payload: Payload): Promise<Response> {
 async function createImageResponse(payload: Payload, format: 'png' | 'jpeg'): Promise<Response> {
     const imageBuffer = await imageReceipt(payload.content, payload.style, payload.template, format);
     
-    return new Response(imageBuffer, {
+    return new Response(new Blob([toArrayBuffer(imageBuffer)]), {
         status: 200,
         headers: {
             "Content-Type": contentTypes[format],
@@ -109,7 +114,7 @@ async function createImageResponse(payload: Payload, format: 'png' | 'jpeg'): Pr
 async function createPDFResponse(payload: Payload): Promise<Response> {
     const pdfBuffer = await pdfReceipt(payload.content, payload.style, payload.template);
     
-    return new Response(pdfBuffer, {
+    return new Response(new Blob([toArrayBuffer(pdfBuffer)]), {
         status: 200,
         headers: {
             "Content-Type": contentTypes.pdf,

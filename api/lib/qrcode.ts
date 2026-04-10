@@ -1,4 +1,5 @@
 /** https://github.com/datalog/qrcode-svg under MIT license */
+// @ts-nocheck
 'use strict';
 
 // Define a type for QRCode options

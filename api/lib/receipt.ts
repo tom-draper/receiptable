@@ -161,75 +161,93 @@ function findChromePath() {
     throw new Error('Could not find Chrome installation. Please install Chrome or specify executablePath.');
 }
 
-export async function imageReceipt(content: ReceiptContent, format: ReceiptStyle = {}, template: string = 'default', imgFormat: string = 'png') {
+export async function imageReceipt(
+    content: ReceiptContent,
+    format: ReceiptStyle = {},
+    template: string = 'default',
+    imgFormat: 'png' | 'jpeg' = 'png',
+) {
     const html = await htmlReceipt(content, format, template);
 
     const args = Deno.env.get("PUPPETEER_ARGS")?.split(" ") ?? [];
-    const browser = await puppeteer.launch({
-        defaultViewport: null, // Don't set a fixed viewport initially
-        executablePath: findChromePath(),
-        args,
-        headless: true
-    });
+    let browser;
 
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    try {
+        browser = await puppeteer.launch({
+            defaultViewport: null, // Don't set a fixed viewport initially
+            executablePath: findChromePath(),
+            args,
+            headless: true
+        });
 
-    // Calculate the dimensions of the content
-    const dimensions = await page.evaluate(() => {
-        // Get the first div which is our receipt container
-        // @ts-ignore: document is not defined in Deno
-        const receiptElement = document.body.querySelector('div[style*="width"]');
-        if (!receiptElement) return { width: 448, height: 600 }; // Default fallback
+        const page = await browser.newPage();
+        await page.setContent(html, { waitUntil: "networkidle0" });
 
-        const rect = receiptElement.getBoundingClientRect();
-        return {
-            width: Math.ceil(rect.width),
-            height: Math.ceil(rect.height)
-        };
-    });
+        // Calculate the dimensions of the content
+        const dimensions = await page.evaluate(() => {
+            // Get the first div which is our receipt container
+            // @ts-ignore: document is not defined in Deno
+            const receiptElement = document.body.querySelector('div[style*="width"]');
+            if (!receiptElement) return { width: 448, height: 600 }; // Default fallback
 
-    // Set viewport with the calculated dimensions
-    await page.setViewport({
-        width: dimensions.width + 16,
-        height: dimensions.height + 16,
-        deviceScaleFactor: 2, // For higher resolution image
-    });
+            const rect = receiptElement.getBoundingClientRect();
+            return {
+                width: Math.ceil(rect.width),
+                height: Math.ceil(rect.height)
+            };
+        });
 
-    // Take screenshot of the receipt with the exact dimensions
-    const imageBuffer = await page.screenshot({
-        type: imgFormat,
-        omitBackground: true,
-        clip: {
-            x: 8,
-            y: 8,
-            width: dimensions.width,
-            height: dimensions.height
+        // Set viewport with the calculated dimensions
+        await page.setViewport({
+            width: dimensions.width + 16,
+            height: dimensions.height + 16,
+            deviceScaleFactor: 2, // For higher resolution image
+        });
+
+        // Take screenshot of the receipt with the exact dimensions
+        return await page.screenshot({
+            type: imgFormat,
+            omitBackground: true,
+            clip: {
+                x: 8,
+                y: 8,
+                width: dimensions.width,
+                height: dimensions.height
+            }
+        });
+    } finally {
+        if (browser) {
+            await browser.close().catch((error) => {
+                console.error("Failed to close browser after image render:", error);
+            });
         }
-    });
-
-    await browser.close();
-
-    return imageBuffer;
+    }
 }
 
 export async function pdfReceipt(content: ReceiptContent, format: ReceiptStyle = {}, template: string = 'default') {
     const html = await htmlReceipt(content, format, template);
 
     const args = Deno.env.get("PUPPETEER_ARGS")?.split(" ") ?? [];
-    const browser = await puppeteer.launch({
-        defaultViewport: null,
-        executablePath: findChromePath(),
-        args,
-        headless: true
-    });
+    let browser;
 
-    const page = await browser.newPage();
+    try {
+        browser = await puppeteer.launch({
+            defaultViewport: null,
+            executablePath: findChromePath(),
+            args,
+            headless: true
+        });
 
-    await page.setContent(html, { waitUntil: "networkidle0" });
+        const page = await browser.newPage();
 
-    const pdfBuffer = await page.pdf({ format: "A4" });
-    await browser.close();
+        await page.setContent(html, { waitUntil: "networkidle0" });
 
-    return pdfBuffer;
+        return await page.pdf({ format: "A4" });
+    } finally {
+        if (browser) {
+            await browser.close().catch((error) => {
+                console.error("Failed to close browser after PDF render:", error);
+            });
+        }
+    }
 }

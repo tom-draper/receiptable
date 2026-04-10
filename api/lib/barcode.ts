@@ -4,7 +4,7 @@
  */
 
 // Define the barcode patterns for Code 128 (Code 128B)
-const CODE_128B_PATTERNS = {
+const CODE_128B_PATTERNS: Record<string, string> = {
     START: '11010010000',
     STOP: '1100011101011',
     // Digits

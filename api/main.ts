@@ -35,22 +35,38 @@ function addCorsHeaders(response: Response): Response {
 	});
 }
 
+function getRequesterKey(req: Request): string {
+	const forwardedFor = req.headers.get("X-FORWARDED-FOR");
+	const forwardedIP = forwardedFor?.split(",")[0]?.trim();
+	return req.headers.get("X-AUTH-TOKEN") || forwardedIP || "unknown";
+}
+
+function getRateLimitConfig() {
+	return {
+		limit: parseInt(Deno.env.get("RATE_LIMIT_MAX") || "60", 10),
+		windowMs: parseInt(Deno.env.get("RATE_LIMIT_WINDOW_MS") || "60000", 10),
+	};
+}
+
 // Handle POST requests and other routes
 function handler(req: Request) {
-	const userID = req.headers.get("X-AUTH-TOKEN") || req.headers.get("X-FORWARDED-FOR") || "unknown";
+	const requesterKey = getRequesterKey(req);
+	const url = new URL(req.url);
 
 	// Handle OPTIONS requests for CORS preflight
 	if (req.method === "OPTIONS") {
 		return handleOptions();
 	}
 
-	// Rate limiter layer
-	// if (isRateLimited(userID)) {
-	// 	return addCorsHeaders(new Response("Too Many Requests", {
-	// 		status: 429,
-	// 		headers: { "content-type": "text/plain" },
-	// 	}));
-	// }
+	if (url.pathname !== "/api/health" && url.pathname !== "/api/status") {
+		const { limit, windowMs } = getRateLimitConfig();
+		if (isRateLimited(requesterKey, limit, windowMs)) {
+			return addCorsHeaders(new Response("Too Many Requests", {
+				status: 429,
+				headers: { "content-type": "text/plain" },
+			}));
+		}
+	}
 
 	// Handle request methods
 	switch (req.method) {

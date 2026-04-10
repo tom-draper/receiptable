@@ -1,11 +1,13 @@
 import handlebars from "npm:handlebars";
-import { basename, extname } from "https://deno.land/std/path/mod.ts";
+import { basename, extname, fromFileUrl } from "https://deno.land/std/path/mod.ts";
 
 /**
  * Precompiles all Handlebars templates in the templates directory
  * @returns An object with template names as keys and compiled template functions as values
  */
-export async function loadTemplates(templatesDir: string = "./templates") {
+const DEFAULT_TEMPLATES_DIR = fromFileUrl(new URL("../templates/", import.meta.url));
+
+export async function loadTemplates(templatesDir: string = DEFAULT_TEMPLATES_DIR) {
     const compiledTemplates: Record<string, handlebars.TemplateDelegate> = {};
 
     try {

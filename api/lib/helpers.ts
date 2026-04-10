@@ -3,6 +3,11 @@ import barcodeSvg from "./barcode.ts";
 import qrCodeSvg from "./qrcode.ts";
 import { fontTags } from "./fonts.ts";
 
+type HandlebarsBlockHelperOptions = {
+	fn: (context: unknown) => string;
+	inverse: (context: unknown) => string;
+};
+
 function getSubtotal(items: Array<{ price: number; quantity: number; discount?: number }>) {
 	if (!items || items.length === 0) {
 		return 0;
@@ -80,7 +85,7 @@ export function registerHelpers() {
 	});
 
 	// Example of a conditional helper
-	handlebars.registerHelper('isDiscounted', function (discount: number, options) {
+	handlebars.registerHelper('isDiscounted', function (this: unknown, discount: number, options: HandlebarsBlockHelperOptions) {
 		return discount && discount > 0 ? options.fn(this) : options.inverse(this);
 	});
 
@@ -97,7 +102,7 @@ export function registerHelpers() {
 	});
 
 	handlebars.registerHelper('fontTag', function (font: string) {
-		return fontTags[font] ? fontTags[font] : '';
+		return fontTags[font as keyof typeof fontTags] ?? '';
 	});
 
 	handlebars.registerHelper('font', function (font: string) {
@@ -251,7 +256,7 @@ export function registerHelpers() {
 			b = Math.min(255, Math.floor(b + (255 - b) * (percent / 100)));
 
 			// Convert back to hex
-			const toHex = (c) => {
+			const toHex = (c: number) => {
 				const hex = c.toString(16);
 				return hex.length === 1 ? '0' + hex : hex;
 			};
